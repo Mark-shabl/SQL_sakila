@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_DATABASE: my_database
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Инициализация только при первом запуске (пустой volume). Порядок: схема, затем данные.
+      - ./sakila-schema.sql:/docker-entrypoint-initdb.d/01-sakila-schema.sql:ro
+      - ./sakila-data.sql:/docker-entrypoint-initdb.d/02-sakila-data.sql:ro
+    networks:
+      - app_network
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin
+    container_name: phpmyadmin_ui
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_ARBITRARY: 1
+      UPLOAD_LIMIT: 50M
+    ports:
+      - "8080:80"
+    depends_on:
+      - mysql
+    networks:
+      - app_network
+
+  # Добавьте ваш PHP-сервис (пример с Apache/PHP)
+  php_app:
+    image: php:8.2-apache
+    container_name: php_app
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./app:/var/www/html
+    depends_on:
+      - mysql
+    networks:
+      - app_network
+    # Установка mysqli расширения
+    command: bash -c "docker-php-ext-install mysqli && apache2-foreground"
+
+networks:
+  app_network:
+    driver: bridge
+
+volumes:
+  mysql_data:
